@@ -250,7 +250,7 @@ export function DashboardView({
                 </div>
                 <div>
                   <p className="font-bold text-xs text-slate-900">Cetak Dokumen Rapor</p>
-                  <p className="text-[11px] text-amber-800">Unduh PDF 2 Halaman per siswa/kelas</p>
+                  <p className="text-[11px] text-amber-800">Cetak &amp; unduh PDF rapor per siswa/kelas</p>
                 </div>
               </div>
               <ArrowRight className="w-4 h-4 text-amber-700" />
