@@ -320,7 +320,7 @@ export function StudentReportSheet({
                 <td className="border border-slate-400 py-2 px-2 text-center font-bold text-slate-700">
                   {slice.startRowIndex + idx + 1}
                 </td>
-                <td className="border border-slate-400 py-2 px-3">
+                <td className="border border-slate-400 py-2 px-3 text-justify">
                   {row.isUnconfigured ? (
                     <div className="font-bold text-slate-950 leading-snug">-</div>
                   ) : (
@@ -339,7 +339,7 @@ export function StudentReportSheet({
                     {row.grade}
                   </span>
                 </td>
-                <td className="border border-slate-400 py-2 px-3 leading-relaxed text-slate-900 font-medium whitespace-pre-line">
+                <td className="border border-slate-400 py-2 px-3 text-justify leading-relaxed text-slate-900 font-medium whitespace-pre-line">
                   {row.notes}
                 </td>
               </tr>
