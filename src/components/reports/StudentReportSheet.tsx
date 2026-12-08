@@ -358,8 +358,8 @@ export function StudentReportSheet({
           <p className="invisible select-none font-semibold text-slate-700">{titiMangsaText}</p>
           <p className="font-bold text-slate-950 mt-1">Orang Tua / Wali Siswa</p>
           <div className="h-24 flex flex-col justify-end items-center">
-            <p className="font-bold border-b-2 border-slate-800 pb-1 min-w-[170px] text-xs sm:text-sm">
-              ( ........................................... )
+            <p className="font-bold min-w-[170px] text-xs sm:text-sm leading-none tracking-normal">
+              ...........................................
             </p>
           </div>
         </div>

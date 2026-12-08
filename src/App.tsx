@@ -291,6 +291,14 @@ function MainApp() {
                   activeUser={adminUser || activeUser}
                   isAdminLoggedIn={isAdminLoggedIn}
                   onNavigate={handleSelectTab}
+                  onNavigateToAssessments={(cName) => {
+                    setPreselectedClassForAssessment(cName);
+                    setActiveTab('assessments');
+                  }}
+                  onNavigateToReports={(cName) => {
+                    setPreselectedClassForReports(cName);
+                    setActiveTab('reports');
+                  }}
                 />
               )}
 

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Users,
   GraduationCap,
@@ -8,13 +8,10 @@ import {
   Clock,
   ArrowRight,
   Printer,
-  UserPlus,
   BookOpen,
-  Calendar,
   Sparkles,
   TrendingUp,
-  School,
-  FileText
+  Filter
 } from 'lucide-react';
 import {
   SchoolProfile,
@@ -25,6 +22,10 @@ import {
   UserAccount
 } from '../../types';
 import { NavTab } from '../layout/Sidebar';
+import {
+  ClassProgressStatus,
+  computeClassProgressSummaries
+} from '../../utils/dashboardHelpers';
 
 interface DashboardViewProps {
   schoolProfile: SchoolProfile;
@@ -37,6 +38,8 @@ interface DashboardViewProps {
   isAdminLoggedIn?: boolean;
   onNavigate: (tab: NavTab) => void;
   onSelectAssessmentStudent?: (studentId: string) => void;
+  onNavigateToAssessments?: (className: string) => void;
+  onNavigateToReports?: (className: string) => void;
 }
 
 export function DashboardView({
@@ -46,8 +49,12 @@ export function DashboardView({
   classes,
   assessments,
   isAdminLoggedIn = false,
-  onNavigate
+  onNavigate,
+  onNavigateToAssessments,
+  onNavigateToReports
 }: DashboardViewProps) {
+  const [filterLevel, setFilterLevel] = useState<'all' | number>('all');
+  const [filterStatus, setFilterStatus] = useState<'all' | ClassProgressStatus>('all');
   // Current active year and semester assessments
   const currentAssessments = assessments.filter(
     a =>
@@ -60,6 +67,41 @@ export function DashboardView({
   const totalStudents = students.length;
   const unassessedCount = Math.max(0, totalStudents - (completedCount + draftCount));
   const completionPercentage = totalStudents > 0 ? Math.round((completedCount / totalStudents) * 100) : 0;
+
+  const classProgressList = useMemo(
+    () =>
+      computeClassProgressSummaries({
+        classes,
+        students,
+        teachers,
+        assessments,
+        academicYear: schoolProfile.activeAcademicYear,
+        semester: schoolProfile.activeSemester
+      }),
+    [classes, students, teachers, assessments, schoolProfile.activeAcademicYear, schoolProfile.activeSemester]
+  );
+
+  const availableLevels = useMemo(
+    () => Array.from(new Set(classes.map(c => c.level))).sort((a, b) => a - b),
+    [classes]
+  );
+
+  const filteredClassProgress = useMemo(() => {
+    return classProgressList.filter(item => {
+      if (filterLevel !== 'all' && item.level !== filterLevel) return false;
+      if (filterStatus !== 'all' && item.statusLabel !== filterStatus) return false;
+      return true;
+    });
+  }, [classProgressList, filterLevel, filterStatus]);
+
+  const completedClassesCount = useMemo(
+    () => classProgressList.filter(c => c.totalStudents > 0 && c.statusLabel === 'Tuntas').length,
+    [classProgressList]
+  );
+  const activeClassesCount = useMemo(
+    () => classProgressList.filter(c => c.totalStudents > 0).length,
+    [classProgressList]
+  );
 
   return (
     <div className="space-y-6">
@@ -294,6 +336,215 @@ export function DashboardView({
               </button>
             )}
           </div>
+        </div>
+      </div>
+
+      {/* Monitoring Progress Pengerjaan Rapor Per Kelas (Di bawah Status & Aksi Cepat) */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <Layers className="w-5 h-5 text-blue-600" />
+                Monitoring Progress Pengerjaan Rapor Per Kelas
+              </h2>
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                {completedClassesCount} / {activeClassesCount} Kelas Tuntas
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-1">
+              Pantauan pengisian rapor karakter per rombongan belajar — Semester {schoolProfile.activeSemester} TA {schoolProfile.activeAcademicYear}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 mr-1">
+              <Filter className="w-3.5 h-3.5" />
+              <span>Filter:</span>
+            </div>
+
+            <select
+              aria-label="Filter Tingkat Kelas"
+              value={filterLevel}
+              onChange={e =>
+                setFilterLevel(e.target.value === 'all' ? 'all' : Number(e.target.value))
+              }
+              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            >
+              <option value="all">Semua Tingkat</option>
+              {availableLevels.map(lvl => (
+                <option key={lvl} value={lvl}>
+                  Tingkat / Level {lvl}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter Status Progress"
+              value={filterStatus}
+              onChange={e =>
+                setFilterStatus(e.target.value as 'all' | ClassProgressStatus)
+              }
+              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            >
+              <option value="all">Semua Status</option>
+              <option value="Tuntas">Tuntas (100%)</option>
+              <option value="Dalam Proses">Dalam Proses</option>
+              <option value="Belum Mulai">Belum Mulai</option>
+              <option value="Kosong">Belum Ada Siswa</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs sm:text-sm">
+            <thead className="bg-slate-50/90 text-[11px] font-extrabold text-slate-500 uppercase tracking-wider border-b border-slate-200/80">
+              <tr>
+                <th className="py-3 px-4 text-center w-12">No</th>
+                <th className="py-3 px-4">Kelas</th>
+                <th className="py-3 px-4">Wali Kelas</th>
+                <th className="py-3 px-3 text-center">Siswa</th>
+                <th className="py-3 px-3 text-center">Final</th>
+                <th className="py-3 px-3 text-center">Draft</th>
+                <th className="py-3 px-3 text-center">Belum</th>
+                <th className="py-3 px-4 min-w-[180px]">Progress Pengisian</th>
+                <th className="py-3 px-3 text-center">Status</th>
+                <th className="py-3 px-4 text-center">Aksi Cepat</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredClassProgress.length === 0 ? (
+                <tr>
+                  <td colSpan={10} className="py-10 text-center text-slate-400 text-xs sm:text-sm">
+                    Tidak ada kelas yang sesuai dengan filter yang dipilih.
+                  </td>
+                </tr>
+              ) : (
+                filteredClassProgress.map((item, idx) => {
+                  const finalPct =
+                    item.totalStudents > 0
+                      ? (item.finalCount / item.totalStudents) * 100
+                      : 0;
+                  const draftPct =
+                    item.totalStudents > 0
+                      ? (item.draftCount / item.totalStudents) * 100
+                      : 0;
+
+                  return (
+                    <tr
+                      key={item.classId}
+                      className="hover:bg-slate-50/80 transition-colors"
+                    >
+                      <td className="py-3 px-4 text-center text-xs font-bold text-slate-400 tabular-nums">
+                        {idx + 1}
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900 border border-blue-200/80 font-extrabold text-xs">
+                            {item.className}
+                          </span>
+                          {item.phase && (
+                            <span className="text-[11px] font-semibold text-slate-400 hidden xl:inline">
+                              {item.phase}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-xs font-semibold text-slate-700">
+                        {item.homeroomTeacherName}
+                      </td>
+                      <td className="py-3 px-3 text-center font-bold text-slate-800 tabular-nums">
+                        {item.totalStudents}
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        <span className="inline-block min-w-[28px] px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-bold text-xs tabular-nums">
+                          {item.finalCount}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        <span className="inline-block min-w-[28px] px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 font-bold text-xs tabular-nums">
+                          {item.draftCount}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        <span className="inline-block min-w-[28px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-bold text-xs tabular-nums">
+                          {item.unassessedCount}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-2.5">
+                          <div className="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden flex shadow-inner">
+                            <div
+                              className="bg-emerald-500 transition-all duration-300"
+                              style={{ width: `${finalPct}%` }}
+                              title={`Final: ${item.finalCount} siswa`}
+                            />
+                            <div
+                              className="bg-amber-400 transition-all duration-300"
+                              style={{ width: `${draftPct}%` }}
+                              title={`Draft: ${item.draftCount} siswa`}
+                            />
+                          </div>
+                          <span className="text-xs font-extrabold text-slate-800 w-10 text-right tabular-nums">
+                            {item.completionPercentage}%
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        {item.statusLabel === 'Tuntas' ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 whitespace-nowrap">
+                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                            Tuntas
+                          </span>
+                        ) : item.statusLabel === 'Dalam Proses' ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200 whitespace-nowrap">
+                            <Clock className="w-3 h-3 text-amber-600" />
+                            Dalam Proses
+                          </span>
+                        ) : item.statusLabel === 'Kosong' ? (
+                          <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-400 whitespace-nowrap">
+                            Belum Ada Siswa
+                          </span>
+                        ) : (
+                          <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 whitespace-nowrap">
+                            Belum Mulai
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onNavigateToAssessments
+                                ? onNavigateToAssessments(item.className)
+                                : onNavigate('assessments')
+                            }
+                            aria-label={`Nilai Kelas ${item.className}`}
+                            className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200/80 text-[11px] font-bold transition-colors cursor-pointer"
+                          >
+                            Nilai
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onNavigateToReports
+                                ? onNavigateToReports(item.className)
+                                : onNavigate('reports')
+                            }
+                            aria-label={`Rapor Kelas ${item.className}`}
+                            className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 text-[11px] font-bold transition-colors cursor-pointer"
+                          >
+                            Rapor
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
